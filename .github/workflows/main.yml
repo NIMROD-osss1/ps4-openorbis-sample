@@ -9,41 +9,62 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Extract NEXORA Project
         run: |
           sudo apt-get update
-          sudo apt-get install -y unzip
+          sudo apt-get install -y unzip cmake make
+
           mkdir -p /tmp/nexora
           unzip -o NEXORA-HUB-v1-prototype.zip -d /tmp/nexora
-          cp -a /tmp/nexora/. .
+
+          PROJECT_DIR="$(dirname "$(find /tmp/nexora -name CMakeLists.txt -print -quit)")"
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "CMakeLists.txt not found in ZIP"
+            exit 1
+          fi
+
+          cp -a "$PROJECT_DIR"/. .
+
+          echo "Project files:"
           ls -R
 
-      - name: Install PS4 SDK
+      - name: Install PS4 Toolchain
         run: |
-          wget https://github.com/ps4-homebrew-dev/pacbrew/releases/latest/download/ps4-homebrew-dev.tar.gz
+          wget -O ps4-homebrew-dev.tar.gz \
+            https://github.com/ps4-homebrew-dev/pacbrew/releases/latest/download/ps4-homebrew-dev.tar.gz
+
           sudo tar xf ps4-homebrew-dev.tar.gz -C /
 
-      - name: Install Dependencies
+      - name: Fix CMake Compatibility
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            clang-20 lld-20 llvm-20 \
-            cmake make
+          sed -i \
+            's/VERSION 3.0/VERSION 3.5/' \
+            CMakeLists.txt
+
+          head -n 3 CMakeLists.txt
 
       - name: Build NEXORA HUB
+        shell: bash
         run: |
-          /opt/ps4-homebrew-sdk/bin/orbis-cmake -S . -B build
-          make -C build
+          source /opt/pacbrew/ps4/openorbis/ps4vars.sh
+
+          mkdir -p cmake-build
+          cd cmake-build
+
+          openorbis-cmake -G "Unix Makefiles" ../
+
+          make ps4_openorbis_test_pkg
 
       - name: Upload NEXORA PKG
         uses: actions/upload-artifact@v4
         with:
-          name: NEXORA-HUB-PKG
-          path: "build/*.pkg"
+          name: NEXORA-HUB-v1
+          path: "cmake-build/**/*.pkg"
           if-no-files-found: error
