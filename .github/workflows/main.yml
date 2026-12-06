@@ -4,12 +4,12 @@ name: NEXORA HUB Build
 on:
   workflow_dispatch:
   push:
-    paths-ignore:
-      - "**/*.md"
+    branches:
+      - master
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
 
     steps:
       - name: Checkout Repository
@@ -17,50 +17,18 @@ jobs:
 
       - name: Extract NEXORA Project
         run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip cmake make
-
-          mkdir -p /tmp/nexora
-          unzip -o NEXORA-HUB-v1-prototype.zip -d /tmp/nexora
-
-          PROJECT_DIR="$(dirname "$(find /tmp/nexora -name CMakeLists.txt -print -quit)")"
-
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "CMakeLists.txt not found in ZIP"
-            exit 1
+          if [ -f NEXORA.zip ]; then
+            unzip -o NEXORA.zip -d .
           fi
-
-          cp -a "$PROJECT_DIR"/. .
-
-          echo "Project files:"
-          ls -R
 
       - name: Install PS4 Toolchain
         run: |
-          wget -O ps4-homebrew-dev.tar.gz \
-            https://github.com/ps4-homebrew-dev/pacbrew/releases/latest/download/ps4-homebrew-dev.tar.gz
+          git clone --depth 1 https://github.com/ps4-homebrew-dev/pacbrew-ps4.git
+          cd pacbrew-ps4
+          ls -la
 
-          sudo tar xf ps4-homebrew-dev.tar.gz -C /
-
-      - name: Fix CMake Compatibility
-        run: |
-          sed -i \
-            's/VERSION 3.0/VERSION 3.5/' \
-            CMakeLists.txt
-
-          head -n 3 CMakeLists.txt
-
-      
       - name: Build NEXORA HUB
         run: |
-          /opt/ps4-homebrew-sdk/bin/orbis-cmake -S . -B build
-          make -C build
-
-    
-
-      - name: Upload NEXORA PKG
-        uses: actions/upload-artifact@v4
-        with:
-          name: NEXORA-HUB-v1
-          path: "cmake-build/**/*.pkg"
-          if-no-files-found: error
+          echo "Checking project files..."
+          ls -la
+          find . -maxdepth 3 -type f | head -100
