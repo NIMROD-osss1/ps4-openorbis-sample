@@ -50,17 +50,13 @@ jobs:
 
           head -n 3 CMakeLists.txt
 
+      
       - name: Build NEXORA HUB
-        shell: bash
         run: |
-          source /opt/pacbrew/ps4/openorbis/ps4vars.sh
+          /opt/ps4-homebrew-sdk/bin/orbis-cmake -S . -B build
+          make -C build
 
-          mkdir -p cmake-build
-          cd cmake-build
-
-          openorbis-cmake -G "Unix Makefiles" ../
-
-          make ps4_openorbis_test_pkg
+    
 
       - name: Upload NEXORA PKG
         uses: actions/upload-artifact@v4
