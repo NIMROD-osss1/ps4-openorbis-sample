@@ -9,26 +9,76 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Extract NEXORA Project
+      - name: Install Dependencies
         run: |
-          if [ -f NEXORA.zip ]; then
-            unzip -o NEXORA.zip -d .
-          fi
+          sudo apt-get update
+          sudo apt-get install -y \
+            pacman-package-manager \
+            makepkg \
+            libarchive-tools \
+            build-essential \
+            autoconf \
+            libtool \
+            cmake \
+            nasm \
+            git \
+            curl \
+            python3 \
+            python3-setuptools \
+            unzip
 
-      - name: Install PS4 Toolchain
+      - name: Install OpenOrbis and SDL2
         run: |
-          git clone --depth 1 https://github.com/ps4-homebrew-dev/pacbrew-ps4.git
-          cd pacbrew-ps4
-          ls -la
+          echo '[pacbrew]' | sudo tee -a /etc/pacman.conf
+          echo 'SigLevel = Optional TrustAll' | sudo tee -a /etc/pacman.conf
+          echo 'Server = https://pacman.mydedibox.fr/pacbrew/packages/' | sudo tee -a /etc/pacman.conf
+
+          sudo pacman -Sy --noconfirm
+          sudo pacman -S --noconfirm --needed ps4-openorbis ps4-openorbis-portlibs
+
+      - name: Extract NEXORA
+        run: |
+          mkdir -p project
+          unzip -o NEXORA-HUB-v1-prototype.zip -d project
+
+          cd project
+
+          test -f CMakeLists.txt
+          test -f source/main.cpp
+          test -f data/nexora-logo.bmp
+
+          sed -i 's/VERSION 3.0/VERSION 3.10/' CMakeLists.txt
+          sed -i 's/ps4_openorbis_test/NEXORA_HUB/g' CMakeLists.txt
 
       - name: Build NEXORA HUB
+        shell: bash
         run: |
-          echo "Checking project files..."
-          ls -la
-          find . -maxdepth 3 -type f | head -100
+          source /opt/pacbrew/ps4/openorbis/ps4vars.sh
+
+          cd project
+
+          openorbis-cmake -G "Unix Makefiles" -S . -B build
+
+          make -C build NEXORA_HUB_pkg
+
+      - name: Collect PKG
+        run: |
+          mkdir -p dist
+
+          PKG=$(find project -type f -iname '*.pkg' -print -quit)
+
+          test -n "$PKG"
+          cp "$PKG" dist/NEXORA-HUB.pkg
+
+      - name: Upload NEXORA HUB
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXORA-HUB-PKG
+          path: dist/NEXORA-HUB.pkg
+          if-no-files-found: error
