@@ -1,50 +1,49 @@
 
-name: NEXORA TEST - PS4 PKG
+name: NEXORA HUB Build
 
 on:
-  push:
   workflow_dispatch:
+  push:
+    paths-ignore:
+      - "**/*.md"
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Extract NEXORA Project
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          mkdir -p /tmp/nexora
+          unzip -o NEXORA-HUB-v1-prototype.zip -d /tmp/nexora
+          cp -a /tmp/nexora/. .
+          ls -R
+
+      - name: Install PS4 SDK
+        run: |
+          wget https://github.com/ps4-homebrew-dev/pacbrew/releases/latest/download/ps4-homebrew-dev.tar.gz
+          sudo tar xf ps4-homebrew-dev.tar.gz -C /
+
+      - name: Install Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            pacman-package-manager makepkg \
-            libarchive-tools build-essential \
-            autoconf libtool cmake nasm \
-            git curl python3 python3-setuptools
+            clang-20 lld-20 llvm-20 \
+            cmake make
 
-      - name: Configure PacBrew
+      - name: Build NEXORA HUB
         run: |
-          sudo tee -a /etc/pacman.conf <<'EOF'
-          [pacbrew]
-          SigLevel = Optional TrustAll
-          Server = https://pacman.mydedibox.fr/pacbrew/packages/
-          EOF
+          /opt/ps4-homebrew-sdk/bin/orbis-cmake -S . -B build
+          make -C build
 
-          sudo pacman -Sy --noconfirm
-          sudo pacman -S --noconfirm \
-            ps4-openorbis ps4-openorbis-portlibs
-
-      - name: Build PS4 PKG
-        run: |
-          mkdir -p cmake-build
-          cd cmake-build
-          source /opt/pacbrew/ps4/openorbis/ps4vars.sh
-          openorbis-cmake -G "Unix Makefiles" ../
-          make ps4_openorbis_test_pkg
-
-      - name: Upload PKG
+      - name: Upload NEXORA PKG
         uses: actions/upload-artifact@v4
         with:
-          name: NEXORA-TEST-PKG
-          path: "**/*.pkg"
+          name: NEXORA-HUB-PKG
+          path: "build/*.pkg"
           if-no-files-found: error
